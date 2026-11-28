@@ -373,7 +373,7 @@ a.button:hover { background: var(--band); border-color: var(--ink-3); }
 /* Notitie: the household's own text under the tabs on both halves, a band like the other groupings. */
 .notitie { background: var(--band); border-radius: var(--radius-m); padding: 20px 24px; margin: 0 0 32px; }
 .notitie form { display: grid; gap: 8px; max-width: 920px; }
-.notitie-title { margin: 0; font-size: 15px; font-weight: 650; }
+.notitie .notitie-title { margin: 0; font-size: 15px; font-weight: 650; }
 .notitie textarea { width: 100%; resize: vertical; line-height: 1.5; }
 .notitie-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .notitie-foot p { margin: 0; }
@@ -402,7 +402,7 @@ a.button:hover { background: var(--band); border-color: var(--ink-3); }
 .herkomst-legend dt { flex: none; }
 .herkomst-legend dd { margin: 0; color: var(--ink-2); }
 
-.dossier-main > section, .dossier-main > details, .oordeel > section { padding: 28px 0 32px; border-top: 1px solid var(--line); scroll-margin-top: calc(var(--topbar-h) + var(--tabs-h) + 20px); }
+.dossier-main > section, .dossier-main > details, .oordeel > section:not(.notitie) { padding: 28px 0 32px; border-top: 1px solid var(--line); scroll-margin-top: calc(var(--topbar-h) + var(--tabs-h) + 20px); }
 .dossier-main > :first-child { border-top: 0; padding-top: 0; }
 .dossier-main h2, .oordeel h2 { margin-bottom: 14px; }
 .dossier-main h2:not(.rail-title), .oordeel section > h2 { scroll-margin-top: calc(var(--topbar-h) + var(--tabs-h) + 20px); }
