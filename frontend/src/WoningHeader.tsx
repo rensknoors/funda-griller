@@ -120,9 +120,11 @@ function Halves(props: { fundaId: string; page: "dossier" | "oordeel"; address: 
           href={href({ view: "dossier", fundaId })}
           aria-current={page === "dossier" ? "page" : undefined}
         >
-          Dossier
-          <span className="halves-note" aria-hidden="true">
-            feiten en bronnen
+          <span className="halves-label">
+            Dossier
+            <span className="halves-note" aria-hidden="true">
+              feiten en bronnen
+            </span>
           </span>
           {page === "dossier" && <span className="halves-underline" aria-hidden="true" />}
         </a>
@@ -130,9 +132,11 @@ function Halves(props: { fundaId: string; page: "dossier" | "oordeel"; address: 
           href={href({ view: "oordeel", fundaId })}
           aria-current={page === "oordeel" ? "page" : undefined}
         >
-          Oordeel
-          <span className="halves-note" aria-hidden="true">
-            uitkomst en biedadvies
+          <span className="halves-label">
+            Oordeel
+            <span className="halves-note" aria-hidden="true">
+              uitkomst en biedadvies
+            </span>
           </span>
           {page === "oordeel" && <span className="halves-underline" aria-hidden="true" />}
         </a>

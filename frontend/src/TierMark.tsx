@@ -3,7 +3,7 @@ import { Ban, Check, Circle, CircleDashed, Minus } from "lucide-react";
 import { TIER_LABEL, type TierKey } from "./comparison";
 
 /** Each tier has its own shape, so it reads in greyscale: tick, ring, dashed ring, dash, ban. */
-const TIER_ICON: Record<TierKey, typeof Check> = {
+export const TIER_ICON: Record<TierKey, typeof Check> = {
   must_buy: Check,
   consider: Circle,
   none: CircleDashed,

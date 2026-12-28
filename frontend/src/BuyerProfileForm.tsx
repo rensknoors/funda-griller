@@ -606,8 +606,11 @@ function BudgetFit({ budget, listings }: { budget: number; listings: Listing[] }
             <li key={p.id} className={fits ? "fits" : "over"}>
               <span className="budget-fit-name">{p.name}</span>
               <span className="budget-fit-track" aria-hidden="true">
-                <span className="budget-fit-bar" style={{ width: `${(p.price / scale) * 100}%` }} />
-                <span className="budget-fit-line" style={{ left: `${(budget / scale) * 100}%` }} />
+                <span
+                  className="budget-fit-bar"
+                  style={{ clipPath: `inset(0 ${100 - (p.price / scale) * 100}% 0 0 round 4px)` }}
+                />
+                <span className="budget-fit-line" style={{ backgroundPosition: `${(budget / scale) * 100}% 0` }} />
               </span>
               <span className="visually-hidden">
                 {euro.format(p.price)}, {fits ? "binnen" : "boven"} budget

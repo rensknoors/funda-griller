@@ -345,7 +345,7 @@ Drawn in HTML and CSS, never images, each repeating its figures in a visually hi
 
 ### Navigation
 - **Top bar:** cobalt; wordmark, then Woningen and Koperprofiel as full-height links in Hero Mist at 550; the current page is white with a 3px white underline. API state sits right in Hero Mist with a 7px dot.
-- **Halves:** Dossier and Oordeel as 17px tabs with a muted sub-line, sitting on the hero's bottom edge; inactive in Hero Mist, active white with a 4px white underline. Once the hero scrolls past they pin under the top bar as a full-bleed cobalt bar, 44px instead of 68px: 15px tabs, no sub-line, the address in 14px Hero Mist at the right (left out below 720px). The bar's bottom margin grows as it shrinks, so the page doesn't jump; it stacks under the top bar and every dialog.
+- **Halves:** Dossier and Oordeel as 17px tabs with a muted sub-line, sitting on the hero's bottom edge; inactive in Hero Mist, active white with a 4px white underline. Once the hero scrolls past they pin under the top bar as a full-bleed cobalt bar, 44px instead of 68px: 15px tabs, no sub-line, the address in 14px Hero Mist at the right (left out below 720px). The bar keeps its 68px and slides 24px up behind the top bar, its labels and address sliding back half that to stay centred, so the page below never moves; it stacks under the top bar and every dialog.
 - **Stepper and back link:** borderless text links in Hero Mist with lucide chevrons; the stepper fills Hero Raised on hover.
 
 ### Directional Figures
@@ -363,7 +363,7 @@ A corrected Kenmerk keeps its original in view: the value with an ink **gecorrig
 20px: pro is a round green-tint plus, con (minpunt) a square ochre-tint minus with an ochre heading, risk a bare vermilion warning triangle. Flags list as hairline-divided disclosures with a rotating chevron.
 
 ### Motion
-One easing, `cubic-bezier(0.22, 1, 0.36, 1)`. Hovers at 120 to 150ms, disclosures and tabs at 180ms, the tier band wipe at 420ms, cobalt-tint flashes at 900ms to 1.6s. Reduced motion collapses all to 1ms.
+One easing, `cubic-bezier(0.22, 1, 0.36, 1)`. Hovers at 120 to 150ms, disclosures and tabs at 180ms, the tier band wipe at 420ms, cobalt-tint flashes at 900ms to 1.6s. While an Oordeel is made, the Weighing band (in the tier band's place, on Band) rolls through the four tiers as questions, a 6s loop holding each about 1.2s, with a 1.8s cobalt reading line along its foot and a seconds clock; the real band then wipes in. Animate transform, translate, opacity or clip-path, never a box's size or position. Reduced motion collapses all to 1ms and hides the roll and reading line, leaving the status and clock.
 
 Moving between screens is one View Transition (`routeTransition.ts`), the app's authored moment: the Woning's photo is its identity, so opening a Woning flies its card photo into the header's main photo (460ms, `cubic-bezier(0.16, 1, 0.3, 1)`) and Terug naar woningen flies it back (360ms) while the page crossfades. Vorige/Volgende woning slides the page 48px the way the step goes; switching Dossier/Oordeel slides the white underline across (280ms) and holds the hero still; the top bar never moves. In the photo viewer a step slides the next photo in from its side (240ms). Without View Transitions screens swap as before; with reduced motion they only crossfade (150ms), with no flight or slide.
 

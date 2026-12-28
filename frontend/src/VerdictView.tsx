@@ -20,7 +20,7 @@ import { TIER_LABEL } from "./comparison";
 import { euro, routeRatesText, signedEuro } from "./format";
 import { statusLabel } from "./ListingsTable";
 import { PriceScale, type ScaleMarker } from "./charts";
-import { TierMark } from "./TierMark";
+import { TIER_ICON, TierMark } from "./TierMark";
 import { coverageNote } from "./Vergelijkbaar";
 import { FlagGlyph } from "./FlagGlyph";
 import { type Neighbours, WoningHeader } from "./WoningHeader";
@@ -159,7 +159,7 @@ export function VerdictView(props: {
           </button>
         </div>
       )}
-      {running && <TierSkeleton status="Model leest dossier…" />}
+      {running && <Weighing />}
       {runError && (
         <p role="alert" className="notice error">
           {ERROR_COPY[runError.kind]}{" "}
@@ -218,6 +218,56 @@ function TierSkeleton({ status }: { status: string }) {
       </p>
       <div className="skeleton-row" />
       <div className="skeleton-row" />
+    </div>
+  );
+}
+
+/** Rolled through while the model weighs, in the order of the tiers; the first repeats at the end
+ * so the roll loops without a jump. */
+const WEIGHED_TIERS = ["must_buy", "consider", "skip", "hard_no", "must_buy"] as const;
+
+/** While an Oordeel is being made: the band it will land in, rolling through the tiers as
+ * questions, with a reading line and the seconds so far. The roll and clock are decoration; screen
+ * readers hear the status, and the note that comes after 45 seconds. */
+function Weighing() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <div className="weighing" aria-busy="true">
+      <div className="weighing-roll" aria-hidden="true">
+        <div className="weighing-stack">
+          {WEIGHED_TIERS.map((tier, index) => {
+            const Icon = TIER_ICON[tier];
+            return (
+              <div key={index} className={`weighing-row weighing-${tier}`}>
+                <span className="weighing-glyph">
+                  <Icon size={26} strokeWidth={2.4} />
+                </span>
+                <span className="weighing-label">
+                  {TIER_LABEL[tier]}
+                  <span className="weighing-q">?</span>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div role="status" className="weighing-words">
+        <p className="weighing-status">
+          Model weegt het dossier tegen je koperprofiel…
+          <span className="weighing-clock num" aria-hidden="true">
+            {seconds} s
+          </span>
+        </p>
+        {seconds >= 45 && (
+          <p className="weighing-note">Nog bezig. Het model krijgt tot vijf minuten.</p>
+        )}
+      </div>
+      <span className="weighing-line" aria-hidden="true" />
     </div>
   );
 }
