@@ -847,8 +847,11 @@ def verdict(export: ExportInput) -> list[str]:
         if current.get("deterministic"):
             lines += ["", f"Vastgesteld zonder taalmodel: de woning raakt deal-breaker ‘{current['deal_breaker']}’."]
         if current.get("summary"):
-            lines += ["", scrub(current["summary"])]
-        lines += ["", scrub(current["reasoning"])]
+            lines += ["", scrub(_titled(current["summary"], current.get("cited_flags") or []))]
+        cited_flags = current.get("cited_flags") or []
+        if current.get("reasoning"):
+            lines += ["", scrub(_titled(current["reasoning"], cited_flags))]
+        lines += _theme_lines(current.get("themes") or [], cited_flags, scrub)
     shown_flags = {flag["id"] for flag in export.case["flags"] if export.with_profile or not _from_profile(flag)}
     cited = [f for f in current.get("cited_flags") or [] if f["id"] in shown_flags]
     if cited:
@@ -857,9 +860,45 @@ def verdict(export: ExportInput) -> list[str]:
     return lines
 
 
+THEME_LABELS = {
+    "price": "Prijs en budget",
+    "house": "Woning en perceel",
+    "condition": "Staat en energie",
+    "location": "Ligging en omgeving",
+}
+THEME_SIGNS = {"pro": "pluspunt", "con": "minpunt", "unknown": "onbekend"}
+
+
+def _theme_lines(themes: list[dict], cited: list[dict], scrub: Callable[[str], str]) -> list[str]:
+    """The reasoning per Theme, the decisive ones first; none for a deterministic Hard no or a
+    Verdict from before the Themes."""
+    lines = []
+    for title, decisive in (("Gaf de doorslag", True), ("Woog minder zwaar", False)):
+        group = [theme for theme in themes if theme["decisive"] is decisive]
+        if not group:
+            continue
+        lines += ["", f"### {title}", ""]
+        for theme in group:
+            heading, text = (scrub(_titled(theme[key], cited)) for key in ("heading", "text"))
+            lines.append(f"- {THEME_LABELS[theme['theme']]} ({THEME_SIGNS[theme['sign']]}): **{heading}**. {text}")
+    return lines
+
+
+def _titled(text: str, cited: list[dict]) -> str:
+    """Model-written text with any raw Flag id ("vlag damp_or_mould_visible") replaced by the Flag's
+    title, longest id first. Older Verdicts quote ids; newer ones should not."""
+    for flag in sorted(cited, key=lambda f: len(f["id"]), reverse=True):
+        # A single-word id would match ordinary prose, and every shipped rule id has an underscore.
+        if "_" in flag["id"]:
+            pattern = rf"(?:\b(?:\w+-)?(?:flag|vlag)(?:s|gen)?:?\s+)?(?<!\w){re.escape(flag['id'])}(?!\w)"
+            text = re.sub(pattern, lambda _, title=flag["title"]: f"‘{title}’", text, flags=re.IGNORECASE)
+    return text
+
+
 def bid_advice(export: ExportInput) -> list[str]:
     current = export.verdict
     advice = current["bid_advice"] if current else None
+    cited = (current.get("cited_flags") or []) if current else []
     lines = ["## Biedadvies", ""]
     if advice is None:
         return [*lines, "Geen Biedadvies bij dit Oordeel." if current else "Geen Biedadvies: er is nog geen Oordeel."]
@@ -878,7 +917,7 @@ def bid_advice(export: ExportInput) -> list[str]:
     lines += [
         *bids,
         "- Voorwaarden:",
-        *[f"  - {export.anonymiser.scrub_text(condition)}" for condition in advice["conditions"]],
+        *[f"  - {export.anonymiser.scrub_text(_titled(c, cited))}" for c in advice["conditions"]],
     ]
     guide_bid = advice.get("guide_bid")
     if guide_bid:
@@ -900,7 +939,7 @@ def _richtbod_line(advice: dict, export: ExportInput) -> list[str]:
     else:
         amount = amount // AMOUNT_STEP * AMOUNT_STEP
         shown = f"{euro(amount)} (afgerond)"
-    reason = advice.get("guide_bid_deviation_reason")
+    reason = _titled(advice.get("guide_bid_deviation_reason") or "", (export.verdict or {}).get("cited_flags") or [])
     return [
         f"- Richtbod: {shown}"
         + _above_asking(advice, amount)

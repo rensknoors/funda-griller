@@ -84,9 +84,7 @@ export function Signalen({
                 <li key={flag.id} id={signaalAnchor(flag.id)} className={flag.id === focusFlagId ? "focused" : undefined}>
                   <details open={flag.id === focusFlagId || undefined}>
                     <summary>{flag.title}</summary>
-                    <p className="muted">
-                      Regel {flag.rule_id} · versie {flag.rule_version}
-                    </p>
+                    {flag.explanation && <p className="flag-explanation">{flag.explanation}</p>}
                     <ul className="evidence">
                       {flag.evidence.map((item) => (
                         <EvidenceRow key={item.key} item={item} facts={facts} />

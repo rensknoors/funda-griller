@@ -46,7 +46,7 @@ def routes(w: Wiring) -> APIRouter:
             # The reason (no key, unknown model, quota) is the only clue to fix it, so pass it on.
             logger.warning("Verdict for %s failed: %s", funda_id, error)
             return JSONResponse({"code": "llm_unavailable", "reason": str(error)}, status_code=502)
-        return store.add_verdict(settings.database_path, funda_id, now.isoformat(), verdict)
+        return w.explained([store.add_verdict(settings.database_path, funda_id, now.isoformat(), verdict)])[0]
 
     @router.get("/verdicts/out-of-date")
     def out_of_date_verdicts() -> dict:

@@ -274,6 +274,9 @@ button.row-menu:hover:not(:disabled), button.row-menu[data-popup-open] { backgro
 .menu[data-starting-style], .menu[data-ending-style] { opacity: 0; scale: 0.97; }
 .menu [role^="menuitem"] { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; color: var(--ink); text-decoration: none; cursor: pointer; outline: 0; }
 .menu [role^="menuitem"][data-highlighted] { background: var(--band); }
+.tooltip-positioner { z-index: var(--z-menu); }
+.tooltip { display: grid; gap: 2px; width: max-content; max-width: min(320px, calc(100vw - 24px)); padding: 10px 12px; border-radius: var(--radius-s); background: var(--ink); color: #fff; font-size: 14px; line-height: 1.45; transform-origin: var(--transform-origin); transition: opacity 120ms, scale 120ms var(--ease); }
+.tooltip[data-starting-style], .tooltip[data-ending-style] { opacity: 0; scale: 0.97; }
 .menu-check { display: inline-grid; place-items: center; width: 16px; flex: none; color: var(--ink-2); }
 
 .dialog-backdrop { position: fixed; inset: 0; z-index: var(--z-dialog); background: rgb(15 24 48 / 0.36); transition: opacity 180ms; }
@@ -354,13 +357,23 @@ button.photo-step:hover:not(:disabled) { background: #fff; }
 a.button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; font-weight: 550; color: var(--ink); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--radius-s); text-decoration: none; transition: background 150ms, border-color 150ms; }
 a.button:hover { background: var(--band); border-color: var(--ink-3); }
 /* The tabs continue the hero and pin under the topbar once it scrolls past: full-bleed cobalt,
-   compact, the address at the right. The margin grows as the bar shrinks, so the page doesn't jump. */
-.halves { position: sticky; top: var(--topbar-h); z-index: var(--z-tabs); display: flex; height: var(--tabs-full-h); margin: 0 0 var(--halves-gap); background: var(--hero); box-shadow: 0 0 0 100vmax var(--hero); clip-path: inset(0 -100vmax); transition: height 180ms var(--ease), margin-bottom 180ms var(--ease); }
-.halves[data-stuck] { height: var(--tabs-h); margin-bottom: calc(var(--halves-gap) + var(--tabs-full-h) - var(--tabs-h)); }
+   compact, the address at the right. The bar keeps its height and slides instead of shrinking, so
+   the page below never moves. */
+.halves { position: sticky; top: var(--topbar-h); z-index: var(--z-tabs); display: flex; height: var(--tabs-full-h); margin: 0 0 var(--halves-gap); background: var(--hero); box-shadow: 0 0 0 100vmax var(--hero); clip-path: inset(0 -100vmax); transition: translate 180ms var(--ease); }
+/* Stuck, the bar slides its top under the top bar, so only --tabs-h shows; the labels and the
+   address slide back half that way to stay centred in what shows. The slide itself is a translate;
+   only the labels' smaller size and hidden sub-line reflow, once, without animating. */
+.halves[data-stuck] { translate: 0 calc(var(--tabs-h) - var(--tabs-full-h)); }
+.halves-label, .halves-address { transition: translate 180ms var(--ease); }
+.halves-label { display: flex; flex-direction: column; }
+.halves[data-stuck] .halves-label, .halves[data-stuck] .halves-address { translate: 0 calc((var(--tabs-full-h) - var(--tabs-h)) / 2); }
 .halves-sentinel { height: 1px; margin-bottom: -1px; }
 .halves a { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 0 24px 0 0; margin-right: 24px; color: var(--on-hero-2); text-decoration: none; font-size: 17px; font-weight: 650; transition: color 150ms; }
 .halves a:hover { color: var(--on-hero); }
-.halves a:focus-visible { outline-color: #fff; outline-offset: -2px; }
+/* The ring is drawn on a layer, so a stuck bar can keep it to the strip below the top bar. */
+.halves a:focus-visible { outline: 0; }
+.halves a:focus-visible::before { content: ""; position: absolute; inset: 0; outline: 2px solid #fff; outline-offset: -2px; border-radius: 2px; pointer-events: none; }
+.halves[data-stuck] a:focus-visible::before { top: calc(var(--tabs-full-h) - var(--tabs-h)); }
 .halves a[aria-current="page"] { color: var(--on-hero); }
 /* Its own view-transition layer, so switching halves slides the underline across. */
 .halves-underline { position: absolute; inset: auto 0 0 0; height: 4px; background: #fff; view-transition-name: halves-underline; }
@@ -478,6 +491,8 @@ a.stamp-finding:hover { background: var(--band); color: var(--ink); }
 .flag-glyph-con { border-radius: 4px; background: var(--ochre-tint); color: var(--ochre); }
 .flag-con h3 { color: var(--ochre); }
 .flag-glyph-risk { color: var(--vermilion); }
+/* A thema with too little evidence: a question mark on a dashed ring. */
+.flag-glyph-unknown { border-radius: 50%; border: 1px dashed var(--ink-3); color: var(--ink-2); font-size: 12px; font-weight: 700; line-height: 1; }
 .flags, .evidence { list-style: none; margin: 0; padding: 0; }
 .flags > li { border-bottom: 1px solid var(--line); scroll-margin-top: calc(var(--topbar-h) + var(--tabs-h) + 30px); }
 .flags > li:last-child { border-bottom: 0; }
@@ -486,7 +501,7 @@ a.stamp-finding:hover { background: var(--band); color: var(--ink); }
 .flags summary::before { content: ""; width: 7px; height: 7px; flex: none; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); rotate: -45deg; transition: rotate 180ms var(--ease); margin: 0 4px 0 2px; }
 .flags details[open] summary::before { rotate: 45deg; }
 .flags details > :not(summary) { margin-left: 22px; }
-.flags details > p { font-size: 13px; margin-bottom: 6px; }
+.flags details > p { margin-bottom: 8px; max-width: 68ch; }
 .flags details { padding-bottom: 2px; }
 .flags details[open] { padding-bottom: 12px; }
 .evidence { display: grid; gap: 6px; }
@@ -531,6 +546,35 @@ button.photo-thumb:hover:not(:disabled) { opacity: 0.85; }
 .empty-vak p { max-width: 68ch; margin-bottom: 16px; }
 .tier-skeleton { padding: 0 0 16px; }
 .tier-skeleton .skeleton-row { height: 96px; }
+/* Weighing: while the model runs, the band the Oordeel will land in rolls through the tiers as
+   questions, a cobalt line reads along its foot, and a clock counts the seconds. */
+.weighing { --row: 76px; position: relative; overflow: hidden; display: grid; gap: 14px; padding: 36px 40px; border-radius: var(--radius-m); margin-bottom: 8px; background: var(--band); animation: band-in 420ms var(--ease) both; }
+.weighing-roll { height: var(--row); overflow: hidden; mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
+.weighing-stack { animation: weigh-roll 6s var(--ease) infinite; }
+.weighing-row { display: flex; align-items: center; gap: 14px; height: var(--row); }
+.weighing-glyph { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; flex: none; background: var(--bg); }
+.weighing-must_buy .weighing-glyph { background: var(--green); color: #fff; }
+.weighing-consider .weighing-glyph { color: var(--ochre); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.weighing-skip .weighing-glyph { color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.weighing-hard_no .weighing-glyph { color: var(--vermilion); box-shadow: inset 0 0 0 1px var(--vermilion-line); }
+.weighing-label { font-size: 56px; font-weight: 750; letter-spacing: -0.025em; line-height: 1; font-stretch: 78%; color: var(--ink-2); white-space: nowrap; }
+.weighing-q { color: var(--cobalt); margin-left: 0.04em; }
+.weighing-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: 17px; }
+.weighing-clock { color: var(--ink-3); font-size: 15px; }
+.weighing-words { display: grid; gap: 6px; }
+.weighing-note { margin: 0; color: var(--ink-2); }
+.weighing-line { position: absolute; left: 0; bottom: 0; width: 28%; height: 3px; background: var(--cobalt); animation: weigh-read 1.8s var(--ease) infinite; }
+@keyframes weigh-roll {
+  0%, 19% { transform: translateY(0); }
+  25%, 44% { transform: translateY(calc(var(--row) * -1)); }
+  50%, 69% { transform: translateY(calc(var(--row) * -2)); }
+  75%, 94% { transform: translateY(calc(var(--row) * -3)); }
+  100% { transform: translateY(calc(var(--row) * -4)); }
+}
+@keyframes weigh-read { from { transform: translateX(-100%); } to { transform: translateX(360%); } }
+@media (prefers-reduced-motion: reduce) {
+  .weighing-roll, .weighing-line { display: none; }
+}
 .oordeel > section.tier-block { display: grid; gap: 14px; border-top: 0; padding: 36px 40px; border-radius: var(--radius-m); margin-bottom: 8px; background: var(--band); animation: band-in 420ms var(--ease) both; }
 @keyframes band-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .tier-block-must_buy { background: var(--green) !important; color: #fff; }
@@ -547,8 +591,22 @@ button.photo-thumb:hover:not(:disabled) { opacity: 0.85; }
 .tier-summary { font-size: 19px; line-height: 1.45; max-width: 60ch; margin: 0; }
 .tier-block .muted { color: inherit; opacity: 0.85; }
 .prose { font-size: 17px; line-height: 1.6; }
-.signaal-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
-button.signaal-chip { min-height: 34px; padding: 0 12px 0 8px; border-radius: 999px; font-weight: 500; text-align: left; }
+.signaal-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; }
+.signaal-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 5px 14px 5px 8px; border: 1px solid var(--line-strong); border-radius: 17px; color: var(--ink); font-weight: 500; line-height: 1.35; text-decoration: none; transition: background 150ms, border-color 150ms; }
+.signaal-chip:hover, .signaal-chip[data-popup-open] { background: var(--band); border-color: var(--ink-3); color: var(--ink); }
+/* A Signaal inside older prose, where its raw id stood. */
+.signaal-inline { color: inherit; font-weight: 550; text-decoration: underline dotted; text-decoration-color: var(--ink-3); }
+
+/* Redenering per thema: label | sign | conclusion, the decisive ones first and larger. */
+.thema-group + .thema-group { margin-top: 28px; }
+.thema-group > h3 { padding-bottom: 6px; color: var(--ink-2); }
+.themas { list-style: none; margin: 0; padding: 0; max-width: 860px; }
+.themas > li { display: grid; grid-template-columns: 160px 20px minmax(0, 1fr); column-gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+.thema-label { margin: 0; color: var(--ink-2); line-height: 24px; }
+.themas > li > .flag-glyph { margin-top: 2px; }
+.thema-body h4 { margin: 0; font-size: 16px; font-weight: 650; line-height: 24px; text-wrap: balance; }
+.thema-body > p { margin: 2px 0 0; font-size: 16px; max-width: 62ch; text-wrap: pretty; }
+.decisive .thema-body h4 { font-size: 20px; letter-spacing: -0.01em; }
 .bid-vakken { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 0; margin-bottom: 24px; background: var(--band); border-radius: var(--radius-m); padding: 22px 0; box-shadow: inset 0 3px 0 var(--cobalt); }
 .bid-vakken > .figure { padding: 0 24px; margin: 0; border-right: 1px solid var(--line-strong); }
 .bid-vakken > .figure:last-child { border-right: 0; }
@@ -748,7 +806,13 @@ fieldset.vak { border: 0; }
   .bid-vakken > .figure { padding: 18px 20px; border-right: 0; border-bottom: 1px solid var(--line-strong); }
   .bid-vakken > .figure:last-child { border-bottom: 0; }
   .oordeel > section.tier-block { padding: 24px 20px; }
+  .themas > li { grid-template-columns: 20px minmax(0, 1fr); }
+  .thema-label { grid-column: 2; font-size: 14px; }
+  .themas > li > .flag-glyph { grid-column: 1; }
   .tier-mark .tier-label { font-size: 40px; }
+  .weighing { --row: 60px; padding: 24px 20px; }
+  .weighing-label { font-size: 34px; }
+  .weighing-glyph { width: 40px; height: 40px; }
   .bid-vakken .bid-amount { font-size: 40px; }
   .vak input:not([type="checkbox"], [type="radio"]), .vak select { min-width: 0; width: 100%; }
   .row > .vak { flex: 1 1 100%; }
@@ -944,10 +1008,12 @@ button.capture-dismiss:hover:not(:disabled) { background: var(--band); border-co
 .budget-fit li { display: grid; gap: 3px; font-size: 13px; }
 .budget-fit-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
 .budget-fit-track { position: relative; height: 8px; border-radius: 4px; background: var(--bg); }
-.budget-fit-bar { position: absolute; inset: 0 auto 0 0; border-radius: 4px; transition: width 300ms var(--ease); }
+/* The bar spans the track and is clipped to its share, so a budget change repaints, not reflows. */
+.budget-fit-bar { position: absolute; inset: 0; transition: clip-path 300ms var(--ease); }
 .fits .budget-fit-bar { background: var(--green); }
 .over .budget-fit-bar { background: var(--vermilion); }
-.budget-fit-line { position: absolute; top: -3px; bottom: -3px; width: 2px; translate: -50% 0; background: var(--ink); border-radius: 1px; transition: left 300ms var(--ease); }
+/* The budget line is a 2px stripe painted across the whole track and moved by its background position. */
+.budget-fit-line { position: absolute; inset: -3px 0; background: linear-gradient(var(--ink), var(--ink)) no-repeat 0 0 / 2px 100%; transition: background-position 300ms var(--ease); }
 
 /* What is Verouderd in a folded-open Woning row, per Source, with its refetch. */
 .row-stale { margin-top: 8px; padding: 12px 18px; border-radius: var(--radius-s); background-image: var(--hatch); box-shadow: inset 0 0 0 1px var(--line-strong); animation: fold-out 180ms var(--ease); }

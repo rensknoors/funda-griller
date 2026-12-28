@@ -6,6 +6,20 @@ from datetime import datetime, timedelta
 from app.ports import CommuteMode, Coordinates, DownloadFailed, Listing, SourceFact
 
 
+def reasoned(text: str = "Past bij de wensen.", flags: list[str] | None = None, decisive: tuple[str, ...] = ("price",)) -> dict:
+    """The reasoning part of a model answer: a conclusion per Theme, `text` and `flags` on the price."""
+    theme = {"sign": "pro", "heading": "Voldoet", "text": "Geen bijzonderheden.", "flags": []}
+    return {
+        "themes": {
+            "price": {"sign": "con", "heading": "Prijs weegt mee", "text": text, "flags": flags or []},
+            "house": theme,
+            "condition": theme,
+            "location": theme,
+        },
+        "decisive": list(decisive),
+    }
+
+
 class FakeListingProvider:
     """`listings` maps a URL to its Listing or error, or to a list of them returned one per fetch
     (the last one repeats), for a Listing whose status changes between fetches."""
@@ -84,8 +98,7 @@ class FakeLlmClient:
         self.verdict: dict | Callable[[dict, dict], dict] | Exception = {
             "tier": "skip",
             "summary": "",
-            "reasoning": "Geen bijzonderheden.",
-            "cited_flags": [],
+            **reasoned("Geen bijzonderheden."),
             "bid_advice": None,
         }
         self.rate_calls: list[tuple[dict, dict]] = []

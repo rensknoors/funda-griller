@@ -49,7 +49,26 @@ test("profile, URL, dossier and oordeel with biedadvies; a profile edit makes it
   await expect(advies.getByText("Hypotheekrente: met NHG marktrente 4,4% (2 november 2026); zonder NHG marktrente 4,78% (2 november 2026)")).toBeVisible();
   await expect(advies.getByText("Verwachte verkoopprijs € 420.289 + 5%: € 441.303")).toBeVisible();
   const redenering = page.getByRole("region", { name: "Redenering" });
-  await expect(redenering.getByRole("button", { name: /Overstromingsrisico/ })).toBeVisible();
+  // The decisive thema first, the rest below it, each with its conclusion.
+  await expect(redenering.getByRole("heading", { level: 3 })).toHaveText(["Gaf de doorslag", "Woog minder zwaar"]);
+  await expect(redenering.getByRole("listitem").filter({ hasText: "Prijs en budget" })).toContainText(
+    "De vraagprijs ligt ver boven de WOZ-waarde.",
+  );
+  await expect(redenering.getByText(/[a-z]_[a-z]/)).toHaveCount(0);
+  // A Signaal explains itself on hover and on keyboard focus; Escape closes it.
+  const signaal = redenering.getByRole("link", { name: /Overstromingsrisico/ });
+  const uitleg = page.locator(".tooltip", { hasText: "Klimaateffectatlas" });
+  await expect(signaal).toHaveAccessibleDescription(/^Risico\. Bij een overstroming met kleine kans/);
+  await signaal.hover();
+  await expect(uitleg).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(uitleg).toBeHidden();
+  // A key press first, so the focus counts as the keyboard's.
+  await page.keyboard.press("Tab");
+  await signaal.focus();
+  await expect(uitleg).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(uitleg).toBeHidden();
   await expect(page.getByText(/Koperprofiel versie \d+/).first()).toBeVisible();
 
   await request.put("/api/buyer-profile", { data: { ...PROFILE, renovation_tolerance: 2 } });
@@ -62,7 +81,7 @@ test("profile, URL, dossier and oordeel with biedadvies; a profile edit makes it
   await expect(page.getByText("Dit oordeel is gebaseerd op een oudere versie")).toBeHidden();
   await expect(page.getByText("Eerdere oordelen (1)")).toBeVisible();
 
-  await redenering.getByRole("button", { name: /Overstromingsrisico/ }).click();
+  await redenering.getByRole("link", { name: /Overstromingsrisico/ }).click();
   await expect(page.getByRole("heading", { name: "Dossier: Buchterweg 15" })).toBeVisible();
 
   // The list shows the Oordeel tier; saving the koperprofiel says how many Oordelen it changes.

@@ -5,6 +5,7 @@ import pytest
 
 from app.ports import SourceFact
 
+from tests.fakes import reasoned
 from tests.listing_fixtures import LIVE_URL, live_listing
 from tests.profile_fixtures import well_off_profile
 
@@ -66,8 +67,7 @@ def bid(opening_bid=580_000, **extra):
     return {
         "tier": "consider",
         "summary": "Prima woning.",
-        "reasoning": "Past bij de wensen.",
-        "cited_flags": [],
+        **reasoned(),
         "bid_advice": {
             "opening_bid": opening_bid,
             "deviation_reason": "Ruimte om te onderhandelen.",

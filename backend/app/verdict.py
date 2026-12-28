@@ -2,8 +2,8 @@
 
 A deal-breaker Hard no is applied deterministically and never reaches the LLM client. Otherwise the
 model reads the Case plus the reduced Buyer Profile, and its answer is validated here before
-anything stores or shows it: one of four tiers, Flags it cites must exist, and the opening bid may
-not exceed the Walk-away Maximum.
+anything stores or shows it: one of four tiers, a conclusion per Theme with one or two of them
+decisive, Flags it cites must exist, and the opening bid may not exceed the Walk-away Maximum.
 
 The Walk-away Maximum is not the model's: it is derived here, before the model is asked. With
 the Expected Sale Price, less the Renovation Estimate's Direct nodig midpoint, plus a premium, never
@@ -23,6 +23,10 @@ from app.ports import LlmClient, LlmError
 TIERS = ("must_buy", "consider", "skip", "hard_no")
 # Tiers that tell the household to bid, so they need Bid Advice.
 BIDDING_TIERS = ("must_buy", "consider")
+# The Themes a Verdict's reasoning is given in, each exactly once, in the order they are stored.
+THEMES = ("price", "house", "condition", "location")
+THEME_SIGNS = ("pro", "con", "unknown")
+MAX_DECISIVE_THEMES = 2
 
 # Sent with every Case so the model can weigh a seller's claim below an official register.
 PROVENANCE_LEGEND = {
@@ -164,11 +168,12 @@ def judge(
 
 def _for_llm(case: dict) -> dict:
     """The Case as the LLM may see it: without the household's debts, which only the app's own UI
-    shows (ticket 30)."""
+    shows (ticket 30), and without the Flags' explanations, which are written for the household."""
+    flags = [{key: value for key, value in flag.items() if key != "explanation"} for flag in case["flags"]]
     affordability = case["affordability"]
-    if not affordability:
-        return case
-    return {**case, "affordability": {key: value for key, value in affordability.items() if key != "debts"}}
+    if affordability:
+        affordability = {key: value for key, value in affordability.items() if key != "debts"}
+    return {**case, "flags": flags, "affordability": affordability}
 
 
 def derive_walk_away_maximum(case: dict, premium: float) -> WalkAwayDerivation:
@@ -327,6 +332,7 @@ def _hard_no(case: dict, built_from: dict) -> dict:
         "tier": "hard_no",
         "summary": f"Deal-breaker geraakt: {hard_no['deal_breaker']}.",
         "reasoning": f"{flag['title']}. Dit raakt je deal-breaker ‘{hard_no['deal_breaker']}’.",
+        "themes": [],
         "deal_breaker": hard_no["deal_breaker"],
         "cited_flags": [_cited(flag)],
         "bid_advice": None,
@@ -352,16 +358,12 @@ def _validated(
     tier = response.get("tier")
     if tier not in TIERS:
         problems.append("tier_invalid")
-    summary, reasoning = response.get("summary"), response.get("reasoning")
-    if not isinstance(reasoning, str) or not reasoning.strip():
-        problems.append("reasoning_missing")
+    summary = response.get("summary")
     if summary is not None and not isinstance(summary, str):
         problems.append("summary_invalid")
     flags = {flag["id"]: flag for flag in case["flags"]}
-    cited_ids = response.get("cited_flags") or []
-    if not isinstance(cited_ids, list) or any(flag_id not in flags for flag_id in cited_ids):
-        problems.append("unknown_flag_cited")
-        cited_ids = []
+    themes, theme_problems = _themes(response, flags)
+    problems += theme_problems
     if tier == "must_buy" and case["metrics"]["expected_sale_price"]["value"] is None:
         problems.append("must_buy_without_expected_sale_price")
     bid_advice, bid_problems = _bid_advice(
@@ -373,11 +375,60 @@ def _validated(
     return {
         "tier": tier,
         "summary": (summary or "").strip(),
-        "reasoning": reasoning.strip(),
+        # Only a deterministic Hard no and Verdicts from before the Themes carry prose here.
+        "reasoning": None,
+        "themes": themes,
         "deal_breaker": None,
-        "cited_flags": [_cited(flags[flag_id]) for flag_id in dict.fromkeys(cited_ids)],
+        "cited_flags": [
+            _cited(flags[flag_id]) for flag_id in dict.fromkeys(i for theme in themes for i in theme["flags"])
+        ],
         "bid_advice": bid_advice,
     }
+
+
+def _themes(response: dict, flags: dict[str, dict]) -> tuple[list[dict], list[str]]:
+    """The model's conclusion per Theme, in `THEMES` order: `sign`, `heading`, `text`, the ids of the
+    Flags it rests on, and whether it was decisive for the tier."""
+    answers, decisive = response.get("themes"), response.get("decisive")
+    if not isinstance(answers, dict):
+        return [], ["themes_missing"]
+    problems = []
+    if (
+        not isinstance(decisive, list)
+        or not all(isinstance(theme, str) and theme in THEMES for theme in decisive)
+        or not 1 <= len(set(decisive)) <= MAX_DECISIVE_THEMES
+    ):
+        problems.append("decisive_invalid")
+        decisive = []
+    themes = []
+    for name in THEMES:
+        answer = answers.get(name)
+        if not isinstance(answer, dict):
+            problems.append(f"theme_missing:{name}")
+            continue
+        heading, text, cited = answer.get("heading"), answer.get("text"), answer.get("flags") or []
+        if answer.get("sign") not in THEME_SIGNS or not _is_text(heading) or not _is_text(text):
+            problems.append(f"theme_invalid:{name}")
+            continue
+        if not isinstance(cited, list) or not all(isinstance(i, str) and i in flags for i in cited):
+            if "unknown_flag_cited" not in problems:
+                problems.append("unknown_flag_cited")
+            continue
+        themes.append(
+            {
+                "theme": name,
+                "sign": answer["sign"],
+                "decisive": name in decisive,
+                "heading": heading.strip(),
+                "text": text.strip(),
+                "flags": list(dict.fromkeys(cited)),
+            }
+        )
+    return themes, problems
+
+
+def _is_text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
 
 
 def _bid_advice(

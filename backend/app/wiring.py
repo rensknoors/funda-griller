@@ -16,6 +16,7 @@ from app.comparison import summarise
 from app.observations import observe
 from app.photos import keep_photos, photo_set
 from app.ports import ListingProvider, Ports, SourceClient
+from app.rules_loader import load_flag_rules
 from app.settings import Settings
 from app.source_runner import run_sources
 from app.verdict import changed_inputs, inputs_of
@@ -170,7 +171,16 @@ class Wiring:
         history = store.verdicts(settings.database_path, funda_id)
         note = store.note(settings.database_path, funda_id)
         changed = changed_inputs(history[0], inputs_of(case, settings.verdict_model, note)) if history else []
-        return {"verdicts": history, "out_of_date": bool(changed), "changed": changed}
+        return {"verdicts": self.explained(history), "out_of_date": bool(changed), "changed": changed}
+
+    def explained(self, verdicts: list[dict]) -> list[dict]:
+        """The Verdicts with each cited Flag's explanation from the current rule set: looked up, not
+        stored, so older Verdicts have it too. None for a rule that no longer exists."""
+        rules = load_flag_rules(self.settings.flag_rules_path)
+        return [
+            {**v, "cited_flags": [{**f, "explanation": rules.explanation(f["id"])} for f in v["cited_flags"]]}
+            for v in verdicts
+        ]
 
     def with_comparison(self, listing: dict) -> dict:
         """The Listing plus its comparison-view row: the latest Verdict's tier, or none until a

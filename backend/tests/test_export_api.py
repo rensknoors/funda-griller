@@ -9,7 +9,7 @@ import pytest
 from app import store
 from app.gemini_client import VERDICT_PROMPT_VERSION
 from app.ports import PricePoint, SourceFact
-from tests.fakes import FakeGeocoder, FakeTravelTimeRouter
+from tests.fakes import FakeGeocoder, FakeTravelTimeRouter, reasoned
 from tests.listing_fixtures import LIVE_URL, live_listing
 from tests.profile_fixtures import typical_profile, well_off_profile
 from tests.test_comparables_api import FETCH_COMPARABLES, SEVERAL
@@ -45,8 +45,7 @@ def model_says(tier="consider", opening_bid=585_000, deviation_reason="Ruimte om
     return {
         "tier": tier,
         "summary": "Degelijke woning, prijs aan de hoge kant.",
-        "reasoning": "De woning past bij jullie wensen; de vraagprijs ligt ruim boven de WOZ.",
-        "cited_flags": [],
+        **reasoned("De woning past bij jullie wensen; de vraagprijs ligt ruim boven de WOZ."),
         "bid_advice": {
             "opening_bid": opening_bid,
             "deviation_reason": deviation_reason,
@@ -192,7 +191,7 @@ def mentions(markdown, amount):
 
 def test_the_buyer_profile_part_is_anonymised(client, listing_provider, llm_client):
     capture(client, listing_provider, private_profile())
-    llm_client.verdict = model_says() | {"reasoning": "Te ver van Kantoor Philips met de fiets."}
+    llm_client.verdict = model_says() | reasoned("Te ver van Kantoor Philips met de fiets.")
     client.post(VERDICT)
     affordability =client.get("/api/listings/80907644/case").json()["affordability"]
 
@@ -590,7 +589,7 @@ def test_household_amounts_in_the_verdict_text_are_rounded_or_left_out(client, l
     forms = " / ".join(amount_forms(maximum))
     llm_client.verdict = model_says() | {
         "summary": f"Betaalbaar tot {forms}.",
-        "reasoning": f"Maandlasten {amount_forms(monthly)[0]} per maand, overwaarde {amount_forms(equity)[1]}.",
+        **reasoned(f"Maandlasten {amount_forms(monthly)[0]} per maand, overwaarde {amount_forms(equity)[1]}."),
         "bid_advice": {
             "opening_bid": 585_000,
             "deviation_reason": "Ruimte om te onderhandelen.",
@@ -620,7 +619,7 @@ def test_without_the_profile_affordability_bound_bids_are_rounded_down(client, l
     capture(client, listing_provider, poorer)
     def says(case, _):
         opening = case["guide_bid"]["value"] - 1
-        return model_says(opening_bid=opening) | {"reasoning": f"Open op {amount_forms(opening)[0]}."}
+        return model_says(opening_bid=opening) | reasoned(f"Open op {amount_forms(opening)[0]}.")
 
     llm_client.verdict = says
     advice = client.post(VERDICT).json()["bid_advice"]
@@ -931,3 +930,31 @@ def test_a_correction_the_listing_has_since_moved_away_from_says_so(client, list
         "- Woonoppervlak (m²): 112 **gecorrigeerd** (advertentie: 130; toelichting: NEN 2580-meetrapport); "
         "de advertentie is gewijzigd sinds de correctie" in listing
     )
+
+
+def test_the_reasoning_is_exported_per_theme_with_the_decisive_one_first(client, listing_provider, llm_client):
+    capture(client, listing_provider)
+    llm_client.verdict = model_says() | reasoned("Boven de WOZ.", decisive=("location",))
+    client.post(VERDICT)
+
+    oordeel = section(client.get(EXPORT).text, "Oordeel")
+
+    decisive, rest = oordeel.split("### Woog minder zwaar")
+    assert "### Gaf de doorslag\n\n- Ligging en omgeving (pluspunt): **Voldoet**. Geen bijzonderheden." in decisive
+    assert "- Prijs en budget (minpunt): **Prijs weegt mee**. Boven de WOZ." in rest
+
+
+def test_raw_flag_ids_in_an_older_verdicts_prose_are_exported_as_titles(client, listing_provider, llm_client, settings):
+    capture(client, listing_provider)
+    llm_client.verdict = model_says()
+    made = client.post(VERDICT).json()
+    older = {k: v for k, v in made.items() if k not in ("id", "version", "created_at", "themes")} | {
+        "reasoning": "Er is met vlag damp_or_mould_visible een risico op vocht.",
+        "cited_flags": [{"id": "damp_or_mould_visible", "title": "Vocht zichtbaar", "class": "risk"}],
+    }
+    store.add_verdict(settings.database_path, "80907644", "2026-10-25T09:00:00+00:00", older)
+
+    oordeel = section(client.get(EXPORT).text, "Oordeel")
+
+    assert "Er is met ‘Vocht zichtbaar’ een risico op vocht." in oordeel
+    assert "damp_or_mould_visible" not in oordeel
