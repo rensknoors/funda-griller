@@ -5,6 +5,7 @@ import pytest
 
 from app.ports import SourceFact
 
+from tests.fakes import reasoned
 from tests.listing_fixtures import LIVE_URL, live_listing
 from tests.pdf_fixtures import make_pdf
 from tests.profile_fixtures import well_off_profile
@@ -89,8 +90,7 @@ def test_a_corrected_living_area_moves_the_walk_away_maximum_and_the_guide_bid(
     llm_client.verdict = {
         "tier": "consider",
         "summary": "Kleiner dan gesteld.",
-        "reasoning": "De woonoppervlakte is kleiner dan de makelaar opgaf.",
-        "cited_flags": [],
+        **reasoned("De woonoppervlakte is kleiner dan de makelaar opgaf."),
         "bid_advice": {"opening_bid": 440_000, "deviation_reason": None, "conditions": ["Financieringsvoorbehoud"]},
     }
 

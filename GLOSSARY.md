@@ -60,9 +60,14 @@ _Dutch UI_: **Notitie**
 _Avoid_: Comment, remark, Observation (Waarneming)
 
 **Verdict**:
-The LLM's rating of a Case against the Buyer Profile, as one of four tiers (Must buy, Consider, Skip, Hard no), with reasoning.
+The LLM's rating of a Case against the Buyer Profile, as one of four tiers (Must buy, Consider, Skip, Hard no), with its reasoning per Theme.
 _Dutch UI_: **Oordeel**; the tiers are **Zeker kopen**, **Overwegen**, **Overslaan** and **Harde afwijzing**
 _Avoid_: Score, grade, recommendation
+
+**Theme**:
+One of the four fixed subjects a Verdict gives its reasoning in: price, house, condition and location. Each carries one conclusion that speaks for the house, against it, or is unknown, and cites the Flags it rests on. One or two Themes are **decisive**: they decided the tier. A deterministic Hard no has none.
+_Dutch UI_: **Prijs en budget**, **Woning en perceel**, **Staat en energie** and **Ligging en omgeving**; decisive is **Gaf de doorslag**, the rest **Woog minder zwaar**
+_Avoid_: Category, criterion, topic
 
 **Hard no**:
 The Verdict tier forced deterministically when the Case hits a deal-breaker from the Buyer Profile, before the LLM rates. A price deal-breaker ("te duur", "boven budget") only forces it when the Expected Sale Price is strongly grounded (comparables), not on a WOZ estimate; there the Flag stays a con for the model to weigh.

@@ -18,13 +18,23 @@ from tests.fakes import (
     FakePhotoDownloader,
     FakeSourceClient,
     FakeTravelTimeRouter,
+    reasoned,
 )
-from tests.listing_fixtures import LIVE_URL, live_listing
+from tests import listing_fixtures
+from tests.listing_fixtures import LIVE_URL
 from tests.pdf_fixtures import make_pdf
 
 BLOCKED_URL = "https://www.funda.nl/detail/koop/utrecht/huis-oudegracht-2/12345678/"
 # Available on first fetch, sold on every refetch after: the comparison view's status change.
 CHANGING_URL = "https://www.funda.nl/detail/koop/maastricht/appartement-markt-3/55500001/"
+
+
+def live_listing(**overrides):
+    """The shared fixture, listed 10 days ago: the e2e app runs on the real clock, and with a fixed
+    date every Richtbod would one day gain a discount for the time on the market."""
+    listed = (datetime.now(UTC).date() - timedelta(days=10)).isoformat()
+    return listing_fixtures.live_listing(**{"price_history": (PricePoint(date=listed, price=595_000),), **overrides})
+
 
 _data_dir = Path(tempfile.mkdtemp(prefix="funda-griller-e2e-"))
 
@@ -175,8 +185,7 @@ def _rate(case: dict, _profile: dict) -> dict:
         return {
             "tier": "skip",
             "summary": "Buiten je betaalruimte.",
-            "reasoning": "De vraagprijs ligt boven wat jullie kunnen betalen.",
-            "cited_flags": cited,
+            **reasoned("De vraagprijs ligt boven wat jullie kunnen betalen.", cited),
             "bid_advice": None,
         }
     walk_away = case["walk_away"]["walk_away_maximum"]
@@ -185,8 +194,7 @@ def _rate(case: dict, _profile: dict) -> dict:
         return {
             "tier": "consider",
             "summary": "De prijs is niet te beoordelen.",
-            "reasoning": "Zonder verwachte verkoopprijs valt niet te zeggen wat de woning waard is.",
-            "cited_flags": cited,
+            **reasoned("Zonder verwachte verkoopprijs valt niet te zeggen wat de woning waard is.", cited),
             "bid_advice": {"opening_bid": None, "conditions": ["Financieringsvoorbehoud", "Bouwkundige keuring"]},
         }
     guide_bid = case["guide_bid"]
@@ -208,9 +216,7 @@ def _rate(case: dict, _profile: dict) -> dict:
     return {
         "tier": "consider",
         "summary": "Degelijke woning, de vraagprijs is aan de hoge kant.",
-        "reasoning": "De woning past bij jullie wensen, maar de vraagprijs ligt ver boven de "
-        "WOZ-waarde. Die WOZ komt van een derde partij en is onofficieel.",
-        "cited_flags": cited,
+        **reasoned("De vraagprijs ligt ver boven de WOZ-waarde.", cited),
         "bid_advice": advice,
     }
 

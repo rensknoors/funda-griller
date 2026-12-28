@@ -7,6 +7,7 @@ import pytest
 
 from app.ports import LlmError, SourceFact
 from app.verdict_regression import main
+from tests.fakes import reasoned
 from tests.listing_fixtures import LIVE_URL, live_listing
 from tests.pdf_fixtures import make_pdf
 from tests.profile_fixtures import typical_profile
@@ -60,8 +61,7 @@ def answer(tier):
     return {
         "tier": tier,
         "summary": "Samenvatting.",
-        "reasoning": "Onderbouwing.",
-        "cited_flags": [],
+        **reasoned(),
         "bid_advice": bid if tier in ("must_buy", "consider") else None,
     }
 

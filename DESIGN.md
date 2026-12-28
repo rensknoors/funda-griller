@@ -265,7 +265,7 @@ A committed cobalt region over a cobalt-tinted white sheet, with a three-step se
 - **Figure** (650, 24px, 1.2): numbers in figure rows. Toned table cells step up to 600.
 - **Title** (650, 20px, 1.3): section headings (h2). h3 is 15px at 650. The Dossier/Oordeel halves tabs use 17px at 650.
 - **Body** (400, 15px, 1.5): everything else. Values in fact rows sit at 550. Ledes (16px) and prose cap at 68ch.
-- **Prose** (400, 17px, 1.6): the Redenering text; tier summary 19px at 1.45, max 60ch.
+- **Prose** (400, 17px, 1.6): the Redenering of a Harde afwijzing and of Oordelen from before the thema's; tier summary 19px at 1.45, max 60ch.
 - **Label** (550 to 600, 13px): table headers, figure labels, filter legends, rail titles. Sentence case, no tracking, never uppercase.
 
 ### Named Rules
@@ -320,7 +320,8 @@ Quiet and firm; one shape everywhere.
 ### Chips
 - **Status chip:** 22px pill on Band, 12.5px Ink 2 text; Verkocht is ink-filled, Onder bod on Band Strong. In the hero, chips are white at 16% with white text.
 - **Stale chip:** hatch ground with an inset Line Strong ring (solid white in the hero).
-- **Signaal chip:** a 34px pill button with a flag glyph, linking a verdict to its supporting flag.
+- **Signaal chip:** a 34px pill link with a flag glyph, under the thema that rests on it, opening the Signaal in the Dossier. In older prose the Signaal's title stands where its raw id was, 550 with a dotted underline.
+- **Tooltip:** ink ground, white 14px text, 6px corners, max 320px, below its trigger after 150ms: the Signaal's class in bold, then what it means. Opens on hover and keyboard focus, closes on Escape; the same text is the trigger's accessible description. On touch the explanation is in the Dossier, first in the opened Signaal.
 
 ### Cards / Containers
 Grouping uses bands: Band ground, 4px corners, 20 to 28px padding, no border, no shadow. The key-figures and Biedadvies bands carry a 3px cobalt top rule (inset shadow) and split with vertical Line Strong hairlines.
@@ -342,6 +343,9 @@ Drawn in HTML and CSS, never images, each repeating its figures in a visually hi
 - **Focus:** border turns cobalt plus a 3px Cobalt Halo ring. On the capture panel the input is borderless and focus shows a white border with a 3px white 45% ring.
 - **Error:** vermilion border; the message below carries the drawn alert mark and vermilion 550 text. On the hero the error becomes a filled vermilion notice with white text.
 - **Vak:** a labelled field (600, 14px label) with its small vak number as a reference mark in Ink 3.
+
+### Redenering
+Two groups under 15px Ink 2 headings: **Gaf de doorslag** (one or two thema's, conclusion at 20px) and **Woog minder zwaar** (16px). Each thema is one hairline-divided row in fixed tracks, `160px | 20px | text`: its name in Ink 2, a sign (the pro and con flag glyphs, or a question mark on a dashed ring for onbekend), then the conclusion at 650 with at most two sentences and its Signaal chips. Below 720px the name moves above the conclusion.
 
 ### Navigation
 - **Top bar:** cobalt; wordmark, then Woningen and Koperprofiel as full-height links in Hero Mist at 550; the current page is white with a 3px white underline. API state sits right in Hero Mist with a 7px dot.

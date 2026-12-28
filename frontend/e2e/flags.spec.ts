@@ -40,6 +40,6 @@ test("dossier groups signalen and shows the deal-breaker behind a harde afwijzin
   await expect(signalen.getByRole("heading", { name: /Minpunt \(2\)/ })).toBeVisible();
 
   await signalen.getByText("Verwachte verkoopprijs boven je betaalruimte").click();
-  await expect(signalen.getByText("Regel expected_price_beyond_headroom · versie 1")).toBeVisible();
+  await expect(signalen.getByText(/De verwachte verkoopprijs is hoger dan wat je volgens de leennormen/)).toBeVisible();
   await expect(signalen.getByText("Ruimte boven verwachte prijs")).toBeVisible();
 });

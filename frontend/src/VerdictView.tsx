@@ -3,13 +3,16 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   type BidAdvice,
+  type CitedFlag,
   type GuideBidComponent,
   type Listing,
   type RouteRates,
+  type ThemeName,
   type Verdict,
   type VerdictError,
   type VerdictInput,
   type VerdictState,
+  type VerdictTheme,
   type WalkAwayBasis,
   type WalkAwayDerivation,
   fetchVerdicts,
@@ -23,6 +26,7 @@ import { PriceScale, type ScaleMarker } from "./charts";
 import { TIER_ICON, TierMark } from "./TierMark";
 import { coverageNote } from "./Vergelijkbaar";
 import { FlagGlyph } from "./FlagGlyph";
+import { SignaalChip, SignaalText } from "./Signaal";
 import { type Neighbours, WoningHeader } from "./WoningHeader";
 
 type LoadState = { kind: "laden" } | { kind: "fout" } | { kind: "klaar"; data: VerdictState };
@@ -194,13 +198,23 @@ export function VerdictView(props: {
               </div>
             )}
           </TierBlock>
-          <Redenering verdict={latest} onShowFlag={props.onShowFlag} />
+          <Redenering verdict={latest} fundaId={listing.funda_id} onShowFlag={props.onShowFlag} />
           {latest.bid_advice?.sold_under_reservation && <VoorbehoudBiedadvies advice={latest.bid_advice} />}
           {latest.bid_advice && !latest.bid_advice.sold_under_reservation && (
             <Biedadvies
               advice={latest.bid_advice}
               rulesYear={latest.built_from.rules_year}
               rates={latest.built_from.mortgage_rates ?? null}
+              deviationReason={
+                latest.bid_advice.guide_bid_deviation_reason && (
+                  <SignaalText
+                    text={latest.bid_advice.guide_bid_deviation_reason}
+                    flags={latest.cited_flags}
+                    fundaId={listing.funda_id}
+                    onShowFlag={props.onShowFlag}
+                  />
+                )
+              }
             />
           )}
           <VersieStempel verdicts={data.verdicts} />
@@ -297,28 +311,91 @@ function TierBlock({ verdict, children }: { verdict: Verdict; children?: React.R
   );
 }
 
-function Redenering({ verdict, onShowFlag }: { verdict: Verdict; onShowFlag: (flagId: string) => void }) {
+const THEME_LABEL: Record<ThemeName, string> = {
+  price: "Prijs en budget",
+  house: "Woning en perceel",
+  condition: "Staat en energie",
+  location: "Ligging en omgeving",
+};
+
+const SIGN_LABEL: Record<VerdictTheme["sign"], string> = { pro: "Pluspunt", con: "Minpunt", unknown: "Onbekend" };
+
+type ShowFlag = { fundaId: string; onShowFlag: (flagId: string) => void };
+
+/** Why this tier: the thema's that decided it first, then the rest. A Harde afwijzing by rule and
+ * Oordelen from before the thema's have prose instead. */
+function Redenering({ verdict, ...show }: { verdict: Verdict } & ShowFlag) {
+  const themes = verdict.themes ?? [];
   return (
     <section aria-labelledby="redenering-title">
       <h2 id="redenering-title">Redenering</h2>
-      <p className="prose">{verdict.reasoning}</p>
-      {verdict.cited_flags.length > 0 && (
-        <p className="signaal-chips">
-          <span className="muted">Steunt op: </span>
-          {verdict.cited_flags.map((flag) => (
-            <button
-              key={flag.id}
-              type="button"
-              className={`signaal-chip flag-${flag.class}`}
-              onClick={() => onShowFlag(flag.id)}
-            >
-              <FlagGlyph flagClass={flag.class} />
-              {flag.title}
-            </button>
-          ))}
-        </p>
+      {verdict.reasoning && (
+        <>
+          <p className="prose">
+            <SignaalText text={verdict.reasoning} flags={verdict.cited_flags} {...show} />
+          </p>
+          <SignaalChips flags={verdict.cited_flags} {...show} />
+        </>
       )}
+      <ThemeGroup title="Gaf de doorslag" themes={themes.filter((t) => t.decisive)} verdict={verdict} decisive {...show} />
+      <ThemeGroup title="Woog minder zwaar" themes={themes.filter((t) => !t.decisive)} verdict={verdict} {...show} />
     </section>
+  );
+}
+
+function ThemeGroup({
+  title,
+  themes,
+  verdict,
+  decisive,
+  ...show
+}: { title: string; themes: VerdictTheme[]; verdict: Verdict; decisive?: boolean } & ShowFlag) {
+  if (themes.length === 0) return null;
+  const cited = verdict.cited_flags;
+  return (
+    <div className={`thema-group${decisive ? " decisive" : ""}`}>
+      <h3>{title}</h3>
+      <ul className="themas">
+        {themes.map((theme) => (
+          <li key={theme.theme}>
+            <p className="thema-label">{THEME_LABEL[theme.theme]}</p>
+            <SignGlyph sign={theme.sign} />
+            <div className="thema-body">
+              <h4>
+                <span className="visually-hidden">{SIGN_LABEL[theme.sign]}: </span>
+                <SignaalText text={theme.heading} flags={cited} {...show} />
+              </h4>
+              <p>
+                <SignaalText text={theme.text} flags={cited} {...show} />
+              </p>
+              <SignaalChips flags={cited.filter((flag) => theme.flags.includes(flag.id))} {...show} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function SignGlyph({ sign }: { sign: VerdictTheme["sign"] }) {
+  if (sign !== "unknown") return <FlagGlyph flagClass={sign} />;
+  return (
+    <span className="flag-glyph flag-glyph-unknown" aria-hidden="true">
+      ?
+    </span>
+  );
+}
+
+function SignaalChips({ flags, ...show }: { flags: CitedFlag[] } & ShowFlag) {
+  if (flags.length === 0) return null;
+  return (
+    <ul className="signaal-chips" aria-label="Signalen">
+      {flags.map((flag) => (
+        <li key={flag.id}>
+          <SignaalChip flag={flag} {...show} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -355,7 +432,17 @@ function BidScale({ advice }: { advice: BidAdvice }) {
   );
 }
 
-function Biedadvies({ advice, rulesYear, rates }: { advice: BidAdvice; rulesYear: number; rates: RouteRates | null }) {
+function Biedadvies({
+  advice,
+  rulesYear,
+  rates,
+  deviationReason,
+}: {
+  advice: BidAdvice;
+  rulesYear: number;
+  rates: RouteRates | null;
+  deviationReason: React.ReactNode;
+}) {
   const renovationDirect = advice.derivation?.renovation_direct ?? 0;
   const { opening_bid: opening, walk_away_maximum: maximum } = advice;
   // Without an Expected Sale Price there is nothing to bid on: the Voorwaarden only.
@@ -383,7 +470,7 @@ function Biedadvies({ advice, rulesYear, rates }: { advice: BidAdvice; rulesYear
                 Verwachte verkoopprijs <span className="num">{euro.format(advice.expected_sale_price)}</span>
               </p>
             )}
-            <RichtbodNote advice={advice} />
+            <RichtbodNote advice={advice} deviationReason={deviationReason} />
           </div>
         )}
         {conditionsOnly ? (
@@ -546,7 +633,7 @@ function componentDetail(key: string, component: GuideBidComponent): string | nu
 
 /** The Richtbod under the Openingsbod when they differ, with the model's reason, and always how the
  * Richtbod came about: one line per discount component. */
-function RichtbodNote({ advice }: { advice: BidAdvice }) {
+function RichtbodNote({ advice, deviationReason }: { advice: BidAdvice; deviationReason: React.ReactNode }) {
   const guide = advice.guide_bid;
   if (!guide) return null;
   const differs = guide.value !== advice.opening_bid;
@@ -556,9 +643,7 @@ function RichtbodNote({ advice }: { advice: BidAdvice }) {
         <p className="richtbod">
           Richtbod <span className="num">{euro.format(guide.value)}</span>
           {aboveAsking(advice, guide.value) && ` (${aboveAsking(advice, guide.value)})`}
-          {advice.guide_bid_deviation_reason && (
-            <span className="muted">: {advice.guide_bid_deviation_reason}</span>
-          )}
+          {deviationReason && <span className="muted">: {deviationReason}</span>}
         </p>
       )}
       {guide.weakly_grounded && (

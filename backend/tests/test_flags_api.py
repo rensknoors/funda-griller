@@ -3,6 +3,7 @@ import tomllib
 import pytest
 
 from app.ports import SourceFact
+from app.settings import CONFIG_DIR
 from tests.listing_fixtures import LIVE_URL, live_listing
 from tests.profile_fixtures import low_income_profile, typical_profile
 from tests.test_comparables_api import FETCH_COMPARABLES, comparable
@@ -343,3 +344,9 @@ def test_every_piece_of_flag_evidence_carries_its_provenance_and_a_time(client, 
             assert item.get(TIMES[item["provenance"]]), (flag["id"], item)
     assert case["affordability"]["computed_at"] == "2026-10-24T12:00:00+00:00"
     assert case["metrics"]["asking_vs_woz"]["computed_at"] == "2026-10-24T12:00:00+00:00"
+
+
+def test_every_shipped_rule_explains_its_flag():
+    rules = tomllib.loads((CONFIG_DIR / "flag_rules.toml").read_text())["rules"]
+
+    assert [rule["id"] for rule in rules if not rule.get("explanation", "").strip()] == []

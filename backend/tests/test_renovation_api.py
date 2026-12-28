@@ -6,6 +6,7 @@ import pytest
 from app.ports import SourceFact
 
 from app.settings import Settings
+from tests.fakes import reasoned
 from tests.listing_fixtures import LIVE_URL, live_listing
 from tests.pdf_fixtures import make_pdf
 from tests.profile_fixtures import typical_profile, well_off_profile
@@ -345,8 +346,7 @@ def bid():
         return {
             "tier": "consider",
             "summary": "Prima woning.",
-            "reasoning": "Past bij de wensen.",
-            "cited_flags": [],
+            **reasoned(),
             "bid_advice": {"opening_bid": case["guide_bid"]["value"], "conditions": ["Bouwkundige keuring"]},
         }
 

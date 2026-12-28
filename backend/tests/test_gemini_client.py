@@ -12,6 +12,7 @@ from pypdf import PdfReader
 
 from app.gemini_client import GeminiLlmClient
 from app.ports import LlmError
+from tests.fakes import reasoned
 from tests.pdf_fixtures import VRAGENLIJST
 
 CASE = {
@@ -24,8 +25,7 @@ PROFILE = {"profile_version": 1, "must_haves": ["Tuin"]}
 ANSWER = {
     "tier": "consider",
     "summary": "Prima woning.",
-    "reasoning": "Past bij jullie wensen.",
-    "cited_flags": [],
+    **reasoned(),
     "bid_advice": {"opening_bid": 585_000, "conditions": ["Keuring"]},
 }
 

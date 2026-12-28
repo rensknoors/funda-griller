@@ -17,6 +17,7 @@ from pypdf.errors import PyPdfError
 
 from app.findings import TOPICS
 from app.ports import LlmError
+from app.verdict import MAX_DECISIVE_THEMES, THEME_SIGNS, THEMES
 
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta"
 TIMEOUT_SECONDS = 120
@@ -24,7 +25,7 @@ TIMEOUT_SECONDS = 120
 Transport = Callable[[str, dict, bytes], bytes]
 
 # Bump on any change to VERDICT_INSTRUCTION or the Verdict schema; the regression set records it.
-VERDICT_PROMPT_VERSION = 13
+VERDICT_PROMPT_VERSION = 14
 
 VERDICT_INSTRUCTION = """\
 You rate one house for one Dutch household. The input is JSON with three parts: `case`, the
@@ -35,9 +36,9 @@ this house (null when there is none).
 The `note` holds what the household learned themselves: at a viewing, from the agent or from the
 neighbours. It is not part of the case and not verified, but it is first-hand: weigh it, and let it
 move the tier, the opening bid and the conditions when it bears on them (e.g. neighbours reporting
-foundation problems call for a funderingsonderzoek and caution on the price). Say in the reasoning
-when and how the note weighed. It never turns into a Flag: do not cite it in `cited_flags`, and do
-not answer hard_no on the note alone.
+foundation problems call for a funderingsonderzoek and caution on the price). When it weighed, say so
+in the theme it bears on ("jullie notitie"). It never turns into a Flag: do not cite it in `flags`,
+and do not answer hard_no on the note alone.
 
 Every fact carries a `provenance`; `case.provenance_legend` says how far each class can be trusted.
 Weigh seller-stated and estimated facts below official registers, and say so when a conclusion rests
@@ -45,31 +46,50 @@ on a weak source.
 
 Answer with:
 - `tier`: one of must_buy, consider, skip, hard_no.
-- `summary`: one sentence.
-- `reasoning`: plain-language prose that cites the Flags it relies on.
-- `cited_flags`: the `id` of every Flag from `case.flags` the reasoning relies on. Never invent ids.
+- `summary`: one sentence of at most 25 words: why this tier.
+- `themes`: your reasoning, one conclusion for each of the four themes (see below).
+- `decisive`: the one or two themes that decided the tier, even when the others point the other way.
 - `bid_advice` for must_buy and consider (optional for skip, null for hard_no): `opening_bid` in
   whole euros, `deviation_reason` (see below) and `conditions` (e.g. financieringsvoorbehoud, bouwkundige keuring, follow-ups on
   seller Documents).
+
+The four themes:
+- `price`: the expected sale price, headroom and monthly cost against the household's budget.
+- `house`: size, plot, type, ownership and the household's must-haves and nice-to-haves.
+- `condition`: state of repair, renovation, energielabel, and what is unknown about them.
+- `location`: commute, noise, flood, soil and foundation risk in the area.
+Each theme has:
+- `sign`: pro when it speaks for the house, con when it speaks against it, unknown when the evidence
+  is too thin to say. A theme with both takes the sign of what weighs most.
+- `heading`: the conclusion itself in at most 6 words ("Perceel te klein"), never the theme's name.
+- `text`: one or two short sentences with the evidence that matters most, at most 35 words together.
+- `flags`: the `id` of every Flag from `case.flags` the conclusion relies on. Never invent ids.
+The household reads this at a glance, beside the full case and the bid advice. So:
+- Pick what matters; do not list everything you checked.
+- The app itself shows the asking price, opening bid, guide bid, walk-away maximum, monthly costs,
+  mortgage rate, lending norms and how each was derived. Name such a figure only when the conclusion
+  rests on it, and never explain the opening bid in a theme.
+- Follow-up actions belong in `conditions`, not in a theme.
+- Ids and field names (anything_with_underscores), "flag", "case" and English terms never appear in
+  a text the household reads: say in plain Dutch what it means. Flag ids go in `flags` only.
 
 Judge the house at its expected sale price, `case.metrics.expected_sale_price` (what it is expected
 to sell for, from comparables plus the average overbid, or from the indexed WOZ value), not at the
 asking price, which the seller sets strategically. Headroom, `case.affordability.monthly_cost` and
 the price Flags are all measured at the expected sale price. `basis` says where it comes from and
-`weakly_grounded` is true when it rests on the WOZ value alone; then say in the reasoning that the
+`weakly_grounded` is true when it rests on the WOZ value alone; then say in the `price` theme that the
 judgement of the price is weakly grounded. `case.metrics.asking_vs_expected` only says how the seller
 priced the house against it (hoog ingezet, marktconform, laag ingezet): use it for the opening bid,
 never as a reason to like or dislike the house.
 
-When `case.metrics.expected_sale_price.value` is null the price cannot be judged: say so plainly in
-the reasoning and that comparables should be fetched. Do not fall back on the asking price or on the
+When `case.metrics.expected_sale_price.value` is null the price cannot be judged: the `price` theme is
+then unknown and says that comparables should be fetched. Do not fall back on the asking price or on the
 budget, and do not answer must_buy.
 
 The walk-away maximum is already set: `case.walk_away.walk_away_maximum`, derived from the expected
 sale price and affordability (`case.walk_away` says how); `case.walk_away.monthly_cost` is the monthly
 cost at that maximum (gross and net). Do not propose your own. The opening bid must not exceed it.
-When `case.walk_away.weakly_grounded` is true say that the bid
-advice is weakly grounded. Without an expected sale price `case.walk_away.walk_away_maximum` is null:
+Without an expected sale price `case.walk_away.walk_away_maximum` is null:
 give conditions only, with no `opening_bid`.
 
 `case.guide_bid` is the opening bid the case derives: the expected sale price less a discount that
@@ -77,15 +97,13 @@ follows from how the seller priced the house and how long it has been on the mar
 prijsstelling, days_on_market, price_reduction; the total is capped), never above the walk-away
 maximum. It may lie above the asking price: a house that is laag ingezet draws several bidders, often
 in a one-round bidding procedure, so a bid at the asking price is hopeless there; the asking price is
-the seller's marketing, not an anchor. When your opening bid lies above the asking price, say so in
-the reasoning and why. When `case.guide_bid.tempo_known` is false there is no price history, so the
+the seller's marketing, not an anchor. When `case.guide_bid.tempo_known` is false there is no price history, so the
 time on the market is unknown and did not count: do not guess it. Propose your `opening_bid` within
 `case.guide_bid.band` (a share) of `case.guide_bid.value`, and never above the walk-away maximum; a
 bid outside those bounds is rejected. When your bid differs from the guide bid,
 you must give the reason in `deviation_reason` (Dutch, one or two sentences, from what you see in the
 observations, findings, documents or flags); a different bid without one is rejected. Leave it null
 when you bid exactly the guide bid. When
-`case.guide_bid.weakly_grounded` is true the guide bid is weakly grounded: say so. When
 `case.guide_bid` is null, propose an opening bid within the walk-away maximum without an anchor, except
 when `case.sold_under_reservation` is true: the house is sold under reservation, so give conditions
 only, with no `opening_bid`.
@@ -99,29 +117,50 @@ items in three classes (`direct`: Direct nodig, `within_5_years`: Binnen 5 jaar,
 Optioneel), each a low-high range of public average prices, estimated, citing the facts that
 triggered it (inspection items rest on the build year alone). The Direct nodig midpoint is already
 taken off the affordable maximum and the walk-away basis (`case.walk_away.renovation_direct`); do not
-subtract it again. Weigh the estimate against `buyer_profile.renovation_tolerance`, and name
-`missing_inputs` (no photos read, no Vragenlijst, no energielabel) as gaps in what is known.
+subtract it again. Weigh the estimate against `buyer_profile.renovation_tolerance`. `missing_inputs`
+(no photos read, no Vragenlijst, no energielabel) are gaps in what is known: name one in the
+`condition` theme when it limits the conclusion.
 
 `case.affordability` follows the Dutch lending norms for the year of the expected levering
 (`case.rules.year`, `case.rules.levering_on`). The mortgage may not exceed the price, so kosten koper
 and the Direct nodig renovation come from own funds and equity. `monthly_cost` is the gross annuity
 of the mortgage needed at the expected sale price; `monthly_cost_net` is what the household pays after
 hypotheekrenteaftrek, the figure to weigh affordability by. `nhg` says whether that mortgage fits
-under the NHG limit. When `case.rules.is_current_year` is false the norms are from an earlier year;
-say so. `buyer_profile.mortgage_rates` gives the rate per loan route (`nhg`, `no_nhg`) and its
+under the NHG limit. When `case.rules.is_current_year` is false the norms are from an earlier year:
+say so in the `price` theme. `buyer_profile.mortgage_rates` gives the rate per loan route (`nhg`, `no_nhg`) and its
 `source`: `own` is the rate from the household's own offerte, `market` a market snapshot as of
-`as_of`. `case.affordability.mortgage_rate` is the rate of the route taken; say which it rests on.
+`as_of`. `case.affordability.mortgage_rate` is the rate of the route taken.
 
-Write summary, reasoning and conditions in Dutch.
+Write every text in plain Dutch and address the household as "jullie".
 """
+
+_THEME_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "sign": {"type": "STRING", "enum": list(THEME_SIGNS)},
+        "heading": {"type": "STRING"},
+        "text": {"type": "STRING"},
+        "flags": {"type": "ARRAY", "items": {"type": "STRING"}},
+    },
+    "required": ["sign", "heading", "text", "flags"],
+}
 
 _VERDICT_SCHEMA = {
     "type": "OBJECT",
     "properties": {
         "tier": {"type": "STRING", "enum": ["must_buy", "consider", "skip", "hard_no"]},
         "summary": {"type": "STRING"},
-        "reasoning": {"type": "STRING"},
-        "cited_flags": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "themes": {
+            "type": "OBJECT",
+            "properties": {theme: _THEME_SCHEMA for theme in THEMES},
+            "required": list(THEMES),
+        },
+        "decisive": {
+            "type": "ARRAY",
+            "items": {"type": "STRING", "enum": list(THEMES)},
+            "minItems": 1,
+            "maxItems": MAX_DECISIVE_THEMES,
+        },
         "bid_advice": {
             "type": "OBJECT",
             "nullable": True,
@@ -133,7 +172,7 @@ _VERDICT_SCHEMA = {
             "required": ["opening_bid", "conditions"],
         },
     },
-    "required": ["tier", "summary", "reasoning", "cited_flags", "bid_advice"],
+    "required": ["tier", "summary", "themes", "decisive", "bid_advice"],
 }
 
 

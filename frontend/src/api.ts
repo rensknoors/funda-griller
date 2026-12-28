@@ -491,6 +491,8 @@ export type Flag = {
   rule_version: number;
   class: FlagClass;
   title: string;
+  /** What the Signaal means, in Dutch. */
+  explanation: string | null;
   evidence: Evidence[];
 };
 
@@ -760,15 +762,33 @@ export type BidAdvice = {
   monthly_cost_net_at_walk_away_maximum?: number | null;
 };
 
+/** A Flag a Verdict rests on; `explanation` is null when its rule no longer exists. */
+export type CitedFlag = Pick<Flag, "id" | "title" | "class" | "explanation">;
+
+export type ThemeName = "price" | "house" | "condition" | "location";
+
+/** The Verdict's conclusion on one Theme; `flags` are ids from `cited_flags`. */
+export type VerdictTheme = {
+  theme: ThemeName;
+  sign: "pro" | "con" | "unknown";
+  decisive: boolean;
+  heading: string;
+  text: string;
+  flags: string[];
+};
+
 export type Verdict = {
   id: number;
   version: number;
   created_at: string;
   tier: Tier;
   summary: string;
-  reasoning: string;
+  /** Prose, only for a deterministic Harde afwijzing and Verdicts from before the Themes. */
+  reasoning: string | null;
+  /** One per Theme; empty for a deterministic Harde afwijzing, absent on Verdicts from before the Themes. */
+  themes?: VerdictTheme[];
   deal_breaker: string | null;
-  cited_flags: { id: string; title: string; class: FlagClass }[];
+  cited_flags: CitedFlag[];
   bid_advice: BidAdvice | null;
   deterministic: boolean;
   built_from: {

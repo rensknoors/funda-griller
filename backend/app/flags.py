@@ -18,6 +18,11 @@ class RuleSet:
     rules: tuple[dict, ...]
     features: tuple[dict, ...]
 
+    def explanation(self, flag_id: str) -> str | None:
+        """What a stored Flag means, by its id (`rule` or `rule:subject`); None for a rule since removed."""
+        rule_id = flag_id.partition(":")[0]
+        return next((rule.get("explanation") for rule in self.rules if rule["id"] == rule_id), None)
+
 
 # A hit is (subject, evidence): subject names what the Flag is about when one rule can raise
 # several Flags (one per must-have), else None.
@@ -320,7 +325,7 @@ DERIVED = frozenset({"computed", "buyer_profile", "rule"})
 
 def evaluate(rule_set: RuleSet, facts: dict[str, dict], computed_at: str) -> list[dict]:
     """Flags raised by every rule whose condition holds, in rule-file order. Derived evidence
-    carries `computed_at`."""
+    carries `computed_at`; `explanation` says in Dutch what the Flag means, None when the rule has none."""
     flags = []
     for rule in rule_set.rules:
         for subject, found in _CONDITIONS[rule["kind"]](rule, facts, rule_set):
@@ -338,6 +343,7 @@ def evaluate(rule_set: RuleSet, facts: dict[str, dict], computed_at: str) -> lis
                     "rule_version": rule["version"],
                     "class": rule["class"],
                     "title": f"{rule['title']}: {subject}" if subject else rule["title"],
+                    "explanation": rule.get("explanation"),
                     "evidence": evidence,
                 }
             )
